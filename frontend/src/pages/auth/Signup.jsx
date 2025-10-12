@@ -1,3 +1,4 @@
+// frontend/src/pages/auth/Signup.jsx
 import { Sprout } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -8,19 +9,19 @@ const Signup = () => {
     email: '',
     password: '',
     full_name: '',
-    role: 'farmer'
+    role: 'farmer',
   });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  
+
   const { signup } = useAuth();
   const navigate = useNavigate();
 
   const handleChange = (e) => {
-    setFormData({
-      ...formData,
-      [e.target.name]: e.target.value
-    });
+    setFormData((prev) => ({
+      ...prev,
+      [e.target.name]: e.target.value,
+    }));
   };
 
   const handleSubmit = async (e) => {
@@ -28,15 +29,27 @@ const Signup = () => {
     setLoading(true);
     setError('');
 
-    const result = await signup(formData);
-    
-    if (result.success) {
-      navigate('/login');
-    } else {
-      setError(result.error);
+    try {
+      // Map UI fields -> API payload
+      const payload = {
+        fullName: formData.full_name.trim(),
+        email: formData.email.trim(),
+        password: formData.password,
+        role: formData.role,
+      };
+
+      const result = await signup(payload);
+
+      if (result.success) {
+        navigate('/login');
+      } else {
+        setError(result.error || 'Signup failed');
+      }
+    } catch (err) {
+      setError('Network Error');
+    } finally {
+      setLoading(false);
     }
-    
-    setLoading(false);
   };
 
   return (
@@ -63,7 +76,7 @@ const Signup = () => {
               {error}
             </div>
           )}
-          
+
           <div>
             <label htmlFor="full_name" className="block text-sm font-medium text-gray-700">
               Full Name
