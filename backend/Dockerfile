@@ -18,4 +18,5 @@ COPY . /app
 
 # Render provides $PORT; bind to it
 ENV PORT=8000
-CMD ["gunicorn","-k","uvicorn.workers.UvicornWorker","-w","2","-t","600","-b","0.0.0.0:${PORT}","app.main:app"]
+CMD ["sh","-c","gunicorn -k uvicorn.workers.UvicornWorker -w 2 -t 600 -b 0.0.0.0:$PORT app.main:app"]
+
