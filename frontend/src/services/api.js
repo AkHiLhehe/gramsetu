@@ -1,6 +1,7 @@
+// frontend/src/services/api.js
 import axios from 'axios';
 
-// Use Vercel/Env when deployed, fall back to local during dev
+// Vercel env in prod, localhost in dev
 const API_BASE_URL = (import.meta.env.VITE_API_URL || 'http://localhost:8000').replace(/\/+$/, '');
 
 const api = axios.create({
@@ -8,14 +9,12 @@ const api = axios.create({
   headers: { 'Content-Type': 'application/json' },
 });
 
-// Add auth token to every request if present
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem('token');
   if (token) config.headers.Authorization = `Bearer ${token}`;
   return config;
 });
 
-// Handle 401s: clear session and go to login
 api.interceptors.response.use(
   (res) => res,
   (error) => {
@@ -30,8 +29,18 @@ api.interceptors.response.use(
 
 /* ---------- Auth ---------- */
 export const authAPI = {
+  // expects { email, password }
   login: (credentials) => api.post('/auth/login', credentials),
-  signup: (userData) => api.post('/auth/signup', userData),
+
+  // expects { fullName, email, password, role } from the form
+  // maps to backend keys { full_name, email, password, role }
+  signup: ({ fullName, email, password, role }) =>
+    api.post('/auth/signup', {
+      email,
+      password,
+      full_name: fullName,
+      role,
+    }),
 };
 
 /* ---------- Analytics ---------- */
@@ -40,7 +49,6 @@ export const analyticsAPI = {
   getDiseasePrediction: (data) => api.post('/analytics/disease-predict', data),
   getWeatherAlerts: (data) => api.post('/analytics/weather-alerts', data),
   getCropRecommendations: (params) => api.get('/analytics/crop-recommendations', { params }),
-  // Let axios set multipart boundary automatically (no manual Content-Type)
   detectDiseaseFromImage: (formData) => api.post('/analytics/disease-detection-image', formData),
   getDashboard: (farmerId) => api.get(`/analytics/dashboard/${farmerId}`),
 };

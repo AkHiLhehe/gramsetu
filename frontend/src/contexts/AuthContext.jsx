@@ -1,26 +1,23 @@
+// frontend/src/contexts/AuthContext.jsx
 import { createContext, useContext, useEffect, useState } from 'react';
 import { authAPI } from '../services/api';
 
 const AuthContext = createContext();
-
 export const useAuth = () => {
-  const context = useContext(AuthContext);
-  if (!context) throw new Error('useAuth must be used within an AuthProvider');
-  return context;
+  const ctx = useContext(AuthContext);
+  if (!ctx) throw new Error('useAuth must be used within an AuthProvider');
+  return ctx;
 };
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  // Restore session from localStorage
   useEffect(() => {
     const token = localStorage.getItem('token');
     const userData = localStorage.getItem('user');
     if (token && userData) {
-      try {
-        setUser(JSON.parse(userData));
-      } catch {
+      try { setUser(JSON.parse(userData)); } catch {
         localStorage.removeItem('token');
         localStorage.removeItem('user');
       }
@@ -28,48 +25,30 @@ export const AuthProvider = ({ children }) => {
     setLoading(false);
   }, []);
 
-  // credentials: { email, password }
-  const login = async (credentials) => {
+  const login = async ({ email, password }) => {
     try {
-      // Adjust endpoint/keys in services/api.js if your backend differs
-      const data = await authAPI.login(credentials);
-
-      // Support different token keys if your backend uses a different name
-      const access_token =
-        data.access_token || data.token || data?.access?.token;
-
-      if (!access_token) {
-        throw new Error('No access token in response');
-      }
+      const { data } = await authAPI.login({ email, password });
+      const { access_token } = data;
 
       localStorage.setItem('token', access_token);
 
-      // Prefer backend user if provided
-      const userData =
-        data.user ??
-        {
-          id: 1,
-          email: credentials.email,
-          full_name: credentials.email.split('@')[0],
-          role: 'farmer',
-        };
-
+      // Minimal stub since there’s no profile endpoint shown
+      const userData = { id: 1, email, full_name: email.split('@')[0], role: 'farmer' };
       localStorage.setItem('user', JSON.stringify(userData));
       setUser(userData);
 
       return { success: true };
-    } catch (error) {
-      return { success: false, error: error.message || 'Login failed' };
+    } catch (err) {
+      return { success: false, error: err.response?.data?.detail || 'Login failed' };
     }
   };
 
-  // userData may include: { email, password, full_name, ... }
-  const signup = async (userData) => {
+  const signup = async ({ fullName, email, password, role }) => {
     try {
-      await authAPI.signup(userData);
+      await authAPI.signup({ fullName, email, password, role });
       return { success: true };
-    } catch (error) {
-      return { success: false, error: error.message || 'Signup failed' };
+    } catch (err) {
+      return { success: false, error: err.response?.data?.detail || 'Signup failed' };
     }
   };
 
@@ -79,10 +58,8 @@ export const AuthProvider = ({ children }) => {
     setUser(null);
   };
 
-  const value = { user, login, signup, logout, loading };
-
   return (
-    <AuthContext.Provider value={value}>
+    <AuthContext.Provider value={{ user, loading, login, signup, logout }}>
       {children}
     </AuthContext.Provider>
   );
