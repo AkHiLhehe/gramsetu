@@ -1,26 +1,23 @@
 import axios from 'axios';
 
-const API_BASE_URL = 'http://localhost:8000';
+// Use Vercel/Env when deployed, fall back to local during dev
+const API_BASE_URL = (import.meta.env.VITE_API_URL || 'http://localhost:8000').replace(/\/+$/, '');
 
 const api = axios.create({
   baseURL: API_BASE_URL,
-  headers: {
-    'Content-Type': 'application/json',
-  },
+  headers: { 'Content-Type': 'application/json' },
 });
 
-// Request interceptor to add auth token
+// Add auth token to every request if present
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem('token');
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
-  }
+  if (token) config.headers.Authorization = `Bearer ${token}`;
   return config;
 });
 
-// Response interceptor to handle errors
+// Handle 401s: clear session and go to login
 api.interceptors.response.use(
-  (response) => response,
+  (res) => res,
   (error) => {
     if (error.response?.status === 401) {
       localStorage.removeItem('token');
@@ -31,22 +28,24 @@ api.interceptors.response.use(
   }
 );
 
+/* ---------- Auth ---------- */
 export const authAPI = {
   login: (credentials) => api.post('/auth/login', credentials),
   signup: (userData) => api.post('/auth/signup', userData),
 };
 
+/* ---------- Analytics ---------- */
 export const analyticsAPI = {
   getPricePrediction: (data) => api.post('/analytics/price-predict', data),
   getDiseasePrediction: (data) => api.post('/analytics/disease-predict', data),
   getWeatherAlerts: (data) => api.post('/analytics/weather-alerts', data),
   getCropRecommendations: (params) => api.get('/analytics/crop-recommendations', { params }),
-  detectDiseaseFromImage: (formData) => api.post('/analytics/disease-detection-image', formData, {
-    headers: { 'Content-Type': 'multipart/form-data' }
-  }),
+  // Let axios set multipart boundary automatically (no manual Content-Type)
+  detectDiseaseFromImage: (formData) => api.post('/analytics/disease-detection-image', formData),
   getDashboard: (farmerId) => api.get(`/analytics/dashboard/${farmerId}`),
 };
 
+/* ---------- CRUDs ---------- */
 export const farmerAPI = {
   getAll: () => api.get('/farmers/all'),
   create: (data) => api.post('/farmers/', data),
