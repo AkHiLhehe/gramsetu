@@ -18,39 +18,32 @@ from app.routers import (
     vendor,
 )
 
-# ---- DB: create tables if they don't exist ----
-# NOTE: This touches the DB at startup. If your DB isn't reachable yet,
-# you can move this into a startup event.
+# ---- DB: ensure tables exist ----
 models.Base.metadata.create_all(bind=engine)
 
+# ---- App with Swagger UI at root ----
 app = FastAPI(
     title="Gram Backend API",
     version="3.0",
     description="Complete Agricultural AI Platform",
+    docs_url="/",                # Swagger at root
+    redoc_url="/redoc",          # ReDoc alternative at /redoc
+    openapi_url="/openapi.json", # OpenAPI schema
 )
 
 # ---- CORS ----
-# Set CORS_ORIGINS in your Render/Vercel env as a comma-separated list, e.g.:
-# CORS_ORIGINS=https://your-frontend.vercel.app,http://localhost:5173
-env_origins = os.getenv("CORS_ORIGINS", "").strip()
-if env_origins:
-    ALLOWED_ORIGINS = [o.strip().rstrip("/") for o in env_origins.split(",") if o.strip()]
-    app.add_middleware(
-        CORSMiddleware,
-        allow_origins=ALLOWED_ORIGINS,
-        allow_credentials=True,   # allowed because origins are explicit
-        allow_methods=["*"],
-        allow_headers=["*"],
-    )
-else:
-    # Safe default: wildcard origins but NO credentials (required by browsers)
-    app.add_middleware(
-        CORSMiddleware,
-        allow_origins=["*"],
-        allow_credentials=False,
-        allow_methods=["*"],
-        allow_headers=["*"],
-    )
+ALLOWED_ORIGINS = [
+    "http://localhost:5173",  # Vite dev
+    "https://gramsetu-4ddodek59-hansikareddy40s-projects.vercel.app",  # Vercel frontend
+]
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=ALLOWED_ORIGINS,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 # ---- Routers ----
 app.include_router(auth.router)
@@ -62,23 +55,7 @@ app.include_router(analytics.router, prefix="/analytics", tags=["Analytics & ML"
 app.include_router(notifications.router, prefix="/notifications", tags=["Notifications"])
 app.include_router(transactions.router, prefix="/transactions", tags=["Transactions"])
 
-# ---- Health & Root ----
-@app.get("/")
-def root():
-    return {
-        "message": "Gram Backend API - Active",
-        "version": "3.0",
-        "features": [
-            "Price Prediction (Markov Chain + Live API)",
-            "Weather Forecasting (Markov Chain + Live API)",
-            "Image-based Disease Detection (AI Model)",
-            "Advanced Crop Recommendations",
-            "Environmental Disease Risk Assessment",
-            "Farmer/Vendor Management",
-            "Marketplace & Transactions",
-        ],
-    }
-
+# ---- Health ----
 @app.get("/health")
 def health_check():
     return {"status": "healthy", "timestamp": datetime.now(timezone.utc).isoformat()}
