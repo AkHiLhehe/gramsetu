@@ -18,7 +18,9 @@ from app.routers import (
     vendor,
 )
 
-# ---- DB: ensure tables exist ----
+# ---- DB: create tables if they don't exist ----
+# NOTE: This touches the DB at startup. If your DB isn't reachable yet,
+# you can move this into a startup event.
 models.Base.metadata.create_all(bind=engine)
 
 app = FastAPI(
@@ -28,22 +30,27 @@ app = FastAPI(
 )
 
 # ---- CORS ----
-# Prefer explicit origins when allow_credentials=True
-ALLOWED_ORIGINS = [
-    "http://localhost:5173",  # Vite dev
-    # === Replace with your exact deployed frontends ===
-    "https://gramsetu-4ddodek59-hansikareddy40s-projects.vercel.app",  # Vercel
-    # (Optional) If you ever host a static frontend elsewhere, add it here
-]
-
-# If you truly want wildcard origins, set allow_credentials=False instead.
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=ALLOWED_ORIGINS,   # or ["*"] with allow_credentials=False
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+# Set CORS_ORIGINS in your Render/Vercel env as a comma-separated list, e.g.:
+# CORS_ORIGINS=https://your-frontend.vercel.app,http://localhost:5173
+env_origins = os.getenv("CORS_ORIGINS", "").strip()
+if env_origins:
+    ALLOWED_ORIGINS = [o.strip().rstrip("/") for o in env_origins.split(",") if o.strip()]
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=ALLOWED_ORIGINS,
+        allow_credentials=True,   # allowed because origins are explicit
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+else:
+    # Safe default: wildcard origins but NO credentials (required by browsers)
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=["*"],
+        allow_credentials=False,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
 
 # ---- Routers ----
 app.include_router(auth.router)
