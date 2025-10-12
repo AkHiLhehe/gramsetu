@@ -1,0 +1,5 @@
+{
+  "DATABASE_URL": "postgresql+psycopg2://pgadmin:GramDB@2024@grampg1234.postgres.database.azure.com:5432/gramdb",
+  "SECRET_KEY": "supersecretkey",
+  "SCM_DO_BUILD_DURING_DEPLOYMENT": "1"
+}
